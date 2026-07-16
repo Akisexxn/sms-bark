@@ -1,30 +1,29 @@
 export const runtime = "edge";
 export default async function handler(req) {
-  // 此处替换为你自己的Bark密钥
-  const BARK_KEY = "UNZ29QxTuxgynbzfemAQ5J";
-  // 验证码过滤关键词，可自行增减
-  const filterList = ["验证码","校验码","动态码","安全码","登录码","取件码","短信码","验证"];
+  const BARK_KEY = "UNZ90xTuxgynbzfeaQ5J";
+  const filterList = ["验证码", "校验码", "动态码", "安全码", "登录码", "短信码", "短信验证码"];
 
-  const { searchParams } = new URL(req.url);
-  const sendPhone = searchParams.get("num");
-  const smsText = searchParams.get("txt");
-
-  // 无短信数据直接返回
-  if (!sendPhone || !smsText) return Response.json({msg:"无短信数据"},{status:200});
-
-  let needPush = false;
-  for(let word of filterList){
-    if(smsText.includes(word)){
-      needPush = true;
-      break;
-    }
+  // 读取 POST 请求的 FormData 或纯文本
+  let phone = "", smsText = "";
+  const contentType = req.headers.get("content-type") || "";
+  if (contentType.includes("form-urlencoded")) {
+    const formData = await req.formData();
+    phone = formData.get("num") || formData.get("phone") || "";
+    smsText = formData.get("txt") || formData.get("text") || "";
+  } else {
+    const text = await req.text();
+    // 手动解析 a=1&b=2 格式
+    const params = new URLSearchParams(text);
+    phone = params.get("num") || params.get("phone") || "";
+    smsText = params.get("txt") || params.get("text") || "";
   }
 
-  // 匹配验证码推送Bark通知
-  if(needPush){
-    const pushUrl = `https://api.day.app/${BARK_KEY}/验证码提醒?body=来自${sendPhone}：${smsText}&sound=alert&icon=sms&autoCopy=1`;
-    await fetch(pushUrl);
-  }
+  if (!phone || !smsText) return Response.json({ msg: "无短信数据" });
 
-  return Response.json({status:"ok",push:needPush},{status:200});
+  // 关键词过滤逻辑不变...
+  let needPush = filterList.some(word => smsText.includes(word));
+  if (needPush) {
+    await fetch(`https://api.day.app/${BARK_KEY}/验证码提醒?body=来自${phone}: ${smsText}&sound=alert&icon=sms&autoCopy=1`);
+  }
+  return Response.json({ status: "ok", push: needPush });
 }
